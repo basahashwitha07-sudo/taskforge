@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TaskForge — Advanced Task & Project Manager Dashboard</title>
+  <!-- Tailwind CDN (for quick prototyping) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Small custom styles for Gantt / Kanban visuals */
+    .gantt-bar { border-radius: 6px; height: 20px; }
+    .kanban-card { background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    /* Simple tooltip */
+    .tooltip { position: relative; }
+    .tooltip:hover::after { content: attr(data-tip); position: absolute; left: 50%; transform: translateX(-50%); top: -34px; background: #111827; color: #fff; padding: 6px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside class="w-72 bg-white border-r p-4 flex flex-col">
+      <div class="mb-6">
+        <h1 class="text-2xl font-bold text-indigo-600">TaskForge</h1>
+        <p class="text-sm text-slate-500">Advanced Task & Project Manager</p>
+      </div>
+
+      <nav class="flex-1">
+        <ul class="space-y-1">
+          <li><button class="w-full text-left px-3 py-2 rounded hover:bg-indigo-50 flex items-center gap-3">🏠 Dashboard</button></li>
+          <li><button class="w-full text-left px-3 py-2 rounded hover:bg-indigo-50 flex items-center gap-3">🗂 Projects</button></li>
+          <li><button class="w-full text-left px-3 py-2 rounded hover:bg-indigo-50 flex items-center gap-3">📋 Tasks</button></li>
+          <li><button class="w-full text-left px-3 py-2 rounded hover:bg-indigo-50 flex items-center gap-3">📅 Calendar</button></li>
+          <li><button class="w-full text-left px-3 py-2 rounded hover:bg-indigo-50 flex items-center gap-3">📊 Reports</button></li>
+        </ul>
+      </nav>
+
+      <div class="mt-4">
+        <button id="newProjectBtn" class="w-full bg-indigo-600 text-white py-2 rounded hover:bg-indigo-700">+ New Project</button>
+      </div>
+
+      <div class="text-xs text-slate-400 mt-6">v1.0 • Local prototype</div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 p-6">
+      <!-- Top bar -->
+      <header class="flex items-center justify-between mb-6">
+        <div class="flex items-center gap-4">
+          <div class="text-lg font-semibold">Overview</div>
+          <div class="text-sm text-slate-500">All active projects & tasks</div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <input id="search" class="px-3 py-2 rounded border" placeholder="Search tasks, projects...">
+          <button id="todayView" class="px-3 py-2 border rounded tooltip" data-tip="Jump to today">Today</button>
+          <div class="w-10 h-10 rounded-full bg-slate-200 flex items-center justify-center">JD</div>
+        </div>
+      </header>
+
+      <!-- Grid overview: stats + kanban + gantt + project list -->
+      <section class="grid grid-cols-12 gap-6">
+        <!-- Stats -->
+        <div class="col-span-12 lg:col-span-4">
+          <div class="grid grid-cols-1 gap-4">
+            <div class="p-4 bg-white rounded shadow-sm">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-xs text-slate-400">Active Projects</div>
+                  <div id="activeProjectsCount" class="text-2xl font-bold">3</div>
+                </div>
+                <div class="text-xs text-slate-500">On Track</div>
+              </div>
+            </div>
+
+            <div class="p-4 bg-white rounded shadow-sm">
+              <div class="text-xs text-slate-400">Tasks — Next 7 days</div>
+              <div id="upcomingTasksList" class="mt-3 space-y-2 text-sm text-slate-700"></div>
+            </div>
+
+            <div class="p-4 bg-white rounded shadow-sm">
+              <div class="text-xs text-slate-400">Burndown (demo)</div>
+              <div class="mt-3">
+                <canvas id="burnCanvas" width="400" height="100"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kanban -->
+        <div class="col-span-12 lg:col-span-8">
+          <div class="bg-white p-4 rounded shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-semibold">Kanban Board</h2>
+              <div class="text-sm text-slate-500">Drag & drop to change status</div>
+            </div>
+
+            <div id="kanban" class="flex gap-4 overflow-x-auto pb-2">
+              <!-- Column template: To do, In progress, Review, Done -->
+              <div class="min-w-[260px] p-3 bg-slate-50 rounded">
+                <h3 class="text-sm font-medium mb-3">To do</h3>
+                <div class="space-y-3" data-status="todo" id="col-todo"></div>
+              </div>
+
+              <div class="min-w-[260px] p-3 bg-slate-50 rounded">
+                <h3 class="text-sm font-medium mb-3">In progress</h3>
+                <div class="space-y-3" data-status="inprogress" id="col-inprogress"></div>
+              </div>
+
+              <div class="min-w-[260px] p-3 bg-slate-50 rounded">
+                <h3 class="text-sm font-medium mb-3">Review</h3>
+                <div class="space-y-3" data-status="review" id="col-review"></div>
+              </div>
+
+              <div class="min-w-[260px] p-3 bg-slate-50 rounded">
+                <h3 class="text-sm font-medium mb-3">Done</h3>
+                <div class="space-y-3" data-status="done" id="col-done"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Gantt + Projects table -->
+        <div class="col-span-12">
+          <div class="bg-white p-4 rounded shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-semibold">Projects Timeline (Gantt)</h2>
+              <div class="text-sm text-slate-500">Interactive timeline — demo data</div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <div class="min-w-[900px]">
+                <div class="grid grid-cols-12 gap-2 items-center text-xs text-slate-500 pb-2 border-b mb-3">
+                  <div class="col-span-3">Project</div>
+                  <div class="col-span-9">Timeline</div>
+                </div>
+
+                <div id="ganttRows" class="space-y-4"></div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </section>
+
+      <!-- Footer actions -->
+      <footer class="mt-6 text-sm text-slate-500">Tip: Double-click a task card to open details. This is a static prototype — integrate with your backend for production.</footer>
+    </main>
+  </div>
+
+
+  <!-- Task details modal (hidden) -->
+  <div id="taskModal" class="fixed inset-0 bg-black bg-opacity-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-lg w-full max-w-2xl p-6">
+      <div class="flex items-start justify-between mb-4">
+        <h3 id="modalTitle" class="text-lg font-semibold">Task Title</h3>
+        <button id="closeModal" class="text-slate-500">✕</button>
+      </div>
+      <div id="modalBody" class="space-y-3 text-sm text-slate-700">
+        <div><strong>Project:</strong> <span id="modalProject">—</span></div>
+        <div><strong>Assignee:</strong> <span id="modalAssignee">—</span></div>
+        <div><strong>Due:</strong> <span id="modalDue">—</span></div>
+        <div><strong>Description:</strong>
+          <div id="modalDesc" class="mt-2 text-slate-600">—</div>
+        </div>
+      </div>
+
+      <div class="mt-4 flex justify-end gap-3">
+        <button id="markDone" class="px-4 py-2 rounded border">Mark Done</button>
+        <button id="closeModal2" class="px-4 py-2 bg-indigo-600 text-white rounded">Close</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Demo data + Scripts -->
+  <script>
+    // Demo data
+    const projects = [
+      { id: 'p1', name: 'Website Redesign', start: '2025-11-01', end: '2025-12-20', color: '#60a5fa', tasks: [
+        { id: 't1', title: 'Wireframes', status: 'done', assignee: 'Alice', due: '2025-11-10', desc: 'Create wireframes for core pages.' },
+        { id: 't2', title: 'Landing Page', status: 'inprogress', assignee: 'Bob', due: '2025-12-01', desc: 'Implement responsive landing page.' },
+      ]},
+      { id: 'p2', name: 'Mobile App v2', start: '2025-10-15', end: '2026-01-10', color: '#34d399', tasks: [
+        { id: 't3', title: 'API Integration', status: 'todo', assignee: 'Charlie', due: '2025-12-15', desc: 'Integrate payments API.' },
+        { id: 't4', title: 'Beta Testing', status: 'review', assignee: 'Dana', due: '2025-12-28', desc: 'Coordinate beta testers.' },
+      ]},
+      { id: 'p3', name: 'Marketing Campaign', start: '2025-11-20', end: '2025-12-31', color: '#fca5a5', tasks: [
+        { id: 't5', title: 'Ad Creatives', status: 'todo', assignee: 'Eve', due: '2025-12-05', desc: 'Design ad banners.' },
+      ]},
+    ];
+
+    // Utilities
+    function el(tag, cls) { const node = document.createElement(tag); if (cls) node.className = cls; return node; }
+
+    // Populate upcoming tasks
+    const upcoming = document.getElementById('upcomingTasksList');
+    const today = new Date('2025-12-09'); // demo 'today' — replace with new Date() in real app
+    const upcomingTasks = [];
+    projects.forEach(p => p.tasks.forEach(t => { upcomingTasks.push({...t, project: p.name}); }));
+    upcomingTasks.sort((a,b)=> new Date(a.due) - new Date(b.due));
+    upcomingTasks.slice(0,5).forEach(t=>{
+      const row = el('div','flex items-center justify-between');
+      row.innerHTML = `<div><div class=\"font-medium\">${t.title}</div><div class=\"text-xs text-slate-400\">${t.project} • ${t.assignee}</div></div><div class=\"text-xs text-slate-500\">${t.due}</div>`;
+      upcoming.appendChild(row);
+    });
+
+    // Kanban render
+    function createCard(task, project){
+      const card = el('div','kanban-card p-3 cursor-move');
+      card.draggable = true;
+      card.dataset.taskId = task.id;
+      card.innerHTML = `<div class=\"flex items-center justify-between\"><div><div class=\"font-medium\">${task.title}</div><div class=\"text-xs text-slate-500\">${project} • ${task.assignee}</div></div><div class=\"text-xs text-slate-400\">${task.due}</div></div>`;
+      card.addEventListener('dblclick', ()=> openModal(task, project));
+
+      // drag events
+      card.addEventListener('dragstart', e=> e.dataTransfer.setData('text/plain', task.id));
+      return card;
+    }
+
+    function renderKanban(){
+      ['todo','inprogress','review','done'].forEach(status => document.getElementById('col-'+status).innerHTML = '');
+      projects.forEach(p=> p.tasks.forEach(t=>{
+        const place = document.getElementById('col-'+t.status);
+        if(place) place.appendChild(createCard(t, p.name));
+      }));
+
+      // column drop handlers
+      document.querySelectorAll('[id^="col-"]').forEach(col=>{
+        col.addEventListener('dragover', e=> e.preventDefault());
+        col.addEventListener('drop', e=>{
+          const taskId = e.dataTransfer.getData('text/plain');
+          moveTaskTo(taskId, col.dataset.status);
+        });
+      });
+    }
+
+    function moveTaskTo(taskId, status){
+      projects.forEach(p => p.tasks.forEach(t=>{ if(t.id===taskId){ t.status = status; } }));
+      renderKanban();
+    }
+
+    // Gantt render (simple timeline scaled by days between min & max)
+    function renderGantt(){
+      const gantt = document.getElementById('ganttRows');
+      gantt.innerHTML = '';
+      const minDate = new Date(Math.min(...projects.map(p=>new Date(p.start))));
+      const maxDate = new Date(Math.max(...projects.map(p=>new Date(p.end))));
+      const totalDays = Math.round((maxDate - minDate) / (1000*60*60*24)) + 1;
+
+      projects.forEach(p=>{
+        const row = el('div','flex items-center gap-4');
+        const title = el('div','w-1/4'); title.innerHTML = `<div class=\"font-medium\">${p.name}</div><div class=\"text-xs text-slate-500\">${p.start} → ${p.end}</div>`;
+        const timelineWrap = el('div','w-3/4');
+        const track = el('div','w-full bg-slate-100 rounded p-3');
+
+        const startOffset = Math.round((new Date(p.start) - minDate) / (1000*60*60*24));
+        const spanDays = Math.round((new Date(p.end) - new Date(p.start)) / (1000*60*60*24)) + 1;
+
+        const bar = el('div');
+        bar.style.display = 'inline-block';
+        bar.style.width = `calc((100% / ${totalDays}) * ${spanDays})`;
+        bar.style.marginLeft = `calc((100% / ${totalDays}) * ${startOffset})`;
+        bar.className = 'gantt-bar';
+        bar.style.background = p.color;
+        bar.title = p.name;
+        bar.style.boxShadow = '0 1px 4px rgba(0,0,0,0.08)';
+        bar.style.height = '28px';
+
+        track.appendChild(bar);
+        timelineWrap.appendChild(track);
+        row.appendChild(title);
+        row.appendChild(timelineWrap);
+        gantt.appendChild(row);
+      });
+    }
+
+    // Modal
+    const modal = document.getElementById('taskModal');
+    function openModal(task, projectName){
+      document.getElementById('modalTitle').innerText = task.title;
+      document.getElementById('modalProject').innerText = projectName;
+      document.getElementById('modalAssignee').innerText = task.assignee;
+      document.getElementById('modalDue').innerText = task.due;
+      document.getElementById('modalDesc').innerText = task.desc;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      document.getElementById('markDone').onclick = ()=>{
+        moveTaskTo(task.id, 'done');
+        closeModal();
+      }
+    }
+    function closeModal(){ modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    document.getElementById('closeModal').onclick = closeModal;
+    document.getElementById('closeModal2').onclick = closeModal;
+
+    // Burn chart (tiny demo using canvas)
+    function drawBurn(){
+      const c = document.getElementById('burnCanvas');
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0,0,c.width,c.height);
+      // demo descending line
+      ctx.beginPath(); ctx.moveTo(10,10); ctx.lineTo(c.width-10,c.height-10); ctx.strokeStyle = '#6366F1'; ctx.lineWidth = 2; ctx.stroke();
+      // ideal line
+      ctx.beginPath(); ctx.moveTo(10,20); ctx.lineTo(c.width-10, c.height-20); ctx.strokeStyle = '#CBD5E1'; ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    // Init
+    renderKanban();
+    renderGantt();
+    drawBurn();
+
+    // Wire up new project button (demo)
+    document.getElementById('newProjectBtn').addEventListener('click', ()=> alert('Create project flow - wire up backend API to persist.'));
+
+  </script>
+</body>
+</html>
